@@ -15,7 +15,8 @@ interface LocationSnapshot {
 export const locationPersistenceWorker = new Worker<PersistRiderLocationJob>(
   'tomato-location-persistence',
   async job => {
-    const snapshot = await redis.hgetall(`riders:location:${job.data.riderId}`) as LocationSnapshot;
+    const rawSnapshot = await redis.hgetall('riders:location:' + job.data.riderId);
+    const snapshot = rawSnapshot as unknown as LocationSnapshot;
     if (!snapshot.observedAtMs || !snapshot.lat || !snapshot.lng) return { persisted: false, reason: 'snapshot_missing' };
 
     const observedAtMs = Number(snapshot.observedAtMs);
@@ -32,9 +33,9 @@ export const locationPersistenceWorker = new Worker<PersistRiderLocationJob>(
          end
          return 0`,
         3,
-        `riders:location:${job.data.riderId}`,
+        'riders:location:' + job.data.riderId,
         'riders:geo',
-        `riders:presence:${job.data.riderId}`,
+        'riders:presence:' + job.data.riderId,
         String(observedAtMs),
         job.data.riderId
       );
