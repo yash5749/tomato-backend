@@ -73,7 +73,7 @@ async function runMaintenance() {
       void redis.eval(
         "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], 60000) else return 0 end",
         1, lockKey, lockOwner
-      ).catch(error => console.error('Could not renew maintenance lease', error));
+      ).catch((error: unknown) => console.error('Could not renew maintenance lease', error));
     }, 20_000);
 
     // Persist any Redis snapshot whose first queued job was delayed or lost.
