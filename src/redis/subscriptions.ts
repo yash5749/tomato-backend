@@ -1,4 +1,4 @@
-import Redis from 'ioredis';
+import { Redis } from 'ioredis';
 import { env } from '../config/env.js';
 
 type MessageHandler = (message: string) => void;
@@ -13,7 +13,7 @@ const subscriber = new Redis(env.REDIS_URL, {
 const handlers = new Map<string, Set<MessageHandler>>();
 const pendingSubscriptions = new Map<string, Promise<void>>();
 
-subscriber.on('message', (channel, message) => {
+subscriber.on('message', (channel: string, message: string) => {
   for (const handler of handlers.get(channel) ?? []) {
     try {
       handler(message);
@@ -23,7 +23,7 @@ subscriber.on('message', (channel, message) => {
   }
 });
 
-subscriber.on('error', error => {
+subscriber.on('error', (error: Error) => {
   console.error('Shared Redis subscriber error', error);
 });
 
@@ -36,7 +36,7 @@ export async function subscribeChannel(channel: string, handler: MessageHandler)
   channelHandlers.add(handler);
 
   if (!pendingSubscriptions.has(channel)) {
-    const subscription = subscriber.subscribe(channel).then(() => undefined).catch(error => {
+    const subscription = subscriber.subscribe(channel).then(() => undefined).catch((error: Error) => {
       handlers.delete(channel);
       pendingSubscriptions.delete(channel);
       throw error;
@@ -60,7 +60,7 @@ export async function subscribeChannel(channel: string, handler: MessageHandler)
     if (current && current.size === 0) {
       handlers.delete(channel);
       pendingSubscriptions.delete(channel);
-      void subscriber.unsubscribe(channel).catch(error => {
+      void subscriber.unsubscribe(channel).catch((error: Error) => {
         console.error('Failed to unsubscribe Redis channel', { channel, error });
       });
     }
