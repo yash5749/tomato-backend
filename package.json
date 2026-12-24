@@ -1,0 +1,43 @@
+{
+  "name": "tomato-live-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Order dispatch, rider allocation and live delivery tracking backend.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "dev:worker": "tsx watch src/worker.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/server.js",
+    "start:api": "node dist/src/server.js",
+    "start:worker": "node dist/src/worker.js",
+    "migrate": "node scripts/migrate.mjs",
+    "test": "npm run build && node --test dist/tests/*.test.js",
+    "test:integration": "npm run migrate && RUN_INTEGRATION_TESTS=1 npm test",
+    "simulate": "tsx scripts/simulate.ts",
+    "sign-payment": "tsx scripts/sign-payment.ts",
+    "load:locations": "k6 run scripts/load-test-locations.js"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.0.1",
+    "@fastify/jwt": "^9.1.0",
+    "@fastify/rate-limit": "^10.2.1",
+    "@fastify/swagger": "^9.5.1",
+    "@fastify/swagger-ui": "^5.2.2",
+    "bullmq": "^5.58.5",
+    "dotenv": "^16.6.1",
+    "fastify": "^5.5.0",
+    "ioredis": "^5.6.1",
+    "pg": "^8.16.3",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "@types/node": "^22.18.6",
+    "@types/pg": "^8.15.5",
+    "tsx": "^4.20.5",
+    "typescript": "^5.9.2"
+  },
+  "type": "module"
+}
