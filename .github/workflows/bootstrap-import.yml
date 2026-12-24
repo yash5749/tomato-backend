@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - .bootstrap/tomato-backend-source.tar.gz.b64
+      - .bootstrap/tomato-backend-source.tar.xz.b64
 
 permissions:
   contents: write
@@ -21,7 +21,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          base64 --decode .bootstrap/tomato-backend-source.tar.gz.b64 | tar -xz --strip-components=1
+          base64 --decode .bootstrap/tomato-backend-source.tar.xz.b64 | tar -xJ --strip-components=1
           rm -rf .bootstrap
           rm -f .github/workflows/bootstrap-import.yml
 
