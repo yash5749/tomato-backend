@@ -43,31 +43,28 @@ export async function registerEvalRoutes(app: FastifyInstance) {
     const generatedRiderIds = riderCoordinates.map(() => randomUUID());
     const actorRows = await transaction(async client => {
       await client.query(
-        \`INSERT INTO users (id, role, latitude, longitude)
-         SELECT inputs.id, 'rider', inputs.lat, inputs.lng
-         FROM unnest($1::uuid[], $2::double precision[], $3::double precision[])
-           AS inputs(id, lat, lng)\`,
+        "INSERT INTO users (id, role, latitude, longitude)\n" +
+        "SELECT inputs.id, 'rider', inputs.lat, inputs.lng\n" +
+        "FROM unnest($1::uuid[], $2::double precision[], $3::double precision[]) AS inputs(id, lat, lng)",
         [generatedRiderIds, riderCoordinates.map(point => point.lat), riderCoordinates.map(point => point.lng)]
       );
       const riderIds = generatedRiderIds;
       if (riderIds.length) {
         await client.query(
-          \`INSERT INTO riders (id, capacity, is_online, latitude, longitude, location_updated_at)
-           SELECT inputs.id, $2, TRUE, inputs.lat, inputs.lng, now()
-           FROM unnest($1::uuid[], $3::double precision[], $4::double precision[])
-             AS inputs(id, lat, lng)\`,
+          "INSERT INTO riders (id, capacity, is_online, latitude, longitude, location_updated_at)\n" +
+          "SELECT inputs.id, $2, TRUE, inputs.lat, inputs.lng, now()\n" +
+          "FROM unnest($1::uuid[], $3::double precision[], $4::double precision[]) AS inputs(id, lat, lng)",
           [riderIds, body.rider_capacity, riderCoordinates.map(point => point.lat), riderCoordinates.map(point => point.lng)]
         );
       }
 
       const restaurantsResult = await client.query<{ id: string }>(
-        \`INSERT INTO users (role, latitude, longitude)
-         SELECT 'restaurant', $1, $2 FROM generate_series(1, $3) RETURNING id\`,
+        "INSERT INTO users (role, latitude, longitude)\n" +
+        "SELECT 'restaurant', $1, $2 FROM generate_series(1, $3) RETURNING id",
         [body.near.lat, body.near.lng, body.restaurants]
       );
       const customersResult = await client.query<{ id: string }>(
-        \`INSERT INTO users (role)
-         SELECT 'customer' FROM generate_series(1, $1) RETURNING id\`,
+        "INSERT INTO users (role)\nSELECT 'customer' FROM generate_series(1, $1) RETURNING id",
         [body.customers]
       );
       return {
@@ -77,7 +74,7 @@ export async function registerEvalRoutes(app: FastifyInstance) {
       };
     });
 
-    const riders = actorRows.riderIds.map((id, index) => ({
+    const riders = actorRows.riderIds.map(id => ({
       id,
       token: app.jwt.sign({ sub: id, role: 'rider' as Role }, { expiresIn: '12h' }),
       capacity: body.rider_capacity
@@ -95,14 +92,14 @@ export async function registerEvalRoutes(app: FastifyInstance) {
       const rider = riders[i]!;
       const point = riderCoordinates[i]!;
       redisPipeline.geoadd('riders:geo', String(point.lng), String(point.lat), rider.id);
-      const locationKey = \`riders:location:\${rider.id}\`;
+      const locationKey = 'riders:location:' + rider.id;
       redisPipeline.hset(
         locationKey,
         'lat', String(point.lat), 'lng', String(point.lng),
         'speedMps', '', 'heading', '', 'observedAtMs', String(observedAtMs)
       );
       redisPipeline.expire(locationKey, env.LOCATION_STALE_SECONDS * 3);
-      redisPipeline.set(\`riders:presence:\${rider.id}\`, String(observedAtMs), 'EX', env.LOCATION_STALE_SECONDS);
+      redisPipeline.set('riders:presence:' + rider.id, String(observedAtMs), 'EX', env.LOCATION_STALE_SECONDS);
     }
     const redisResults = await redisPipeline.exec();
     const redisError = redisResults?.find((result: [Error | null, unknown]) => result[0] !== null)?.[0];
