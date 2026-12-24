@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 
 const bounds = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, Number.POSITIVE_INFINITY];
 const requestCounters = new Map<string, number>();
@@ -7,7 +7,7 @@ const counters = new Map<string, number>();
 const gauges = new Map<string, number>();
 
 const escapeLabel = (value: string) => value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/"/g, '\\"');
-const labels = (entries: Record<string, string>) => `{${Object.entries(entries).map(([key, value]) => `${key}="${escapeLabel(value)}"`).join(',')}}`;
+const labels = (entries: Record<string, string>) => \`{\${Object.entries(entries).map(([key, value]) => \`\${key}="\${escapeLabel(value)}"\`).join(',')}}\`;
 
 function observeRequest(method: string, route: string, status: number, seconds: number) {
   const dimensions = { method, route, status: String(status) };
@@ -21,7 +21,7 @@ function observeRequest(method: string, route: string, status: number, seconds: 
   histogram.count += 1;
   histogram.sum += seconds;
   bounds.forEach((bound, index) => {
-    if (seconds <= bound) histogram!.buckets[index] += 1;
+    if (seconds <= bound) histogram!.buckets[index] = (histogram!.buckets[index] ?? 0) + 1;
   });
 }
 
@@ -54,21 +54,21 @@ export async function renderMetrics() {
     '# HELP tomato_http_requests_total Total HTTP requests by method, route and status.',
     '# TYPE tomato_http_requests_total counter'
   ];
-  for (const [key, value] of requestCounters) lines.push(`tomato_http_requests_total${key} ${value}`);
+  for (const [key, value] of requestCounters) lines.push(\`tomato_http_requests_total\${key} \${value}\`);
 
   lines.push('# HELP tomato_http_request_duration_seconds HTTP request duration.', '# TYPE tomato_http_request_duration_seconds histogram');
   for (const [key, value] of durationHistograms) {
     bounds.forEach((bound, index) => {
       const le = Number.isFinite(bound) ? String(bound) : '+Inf';
       const base = key === '{}' ? '' : key.slice(0, -1);
-      lines.push(`tomato_http_request_duration_seconds_bucket${base}${base ? ',' : '{'}le="${le}"} ${value.buckets[index]}`);
+      lines.push(\`tomato_http_request_duration_seconds_bucket\${base}\${base ? ',' : '{'}le="\${le}"} \${value.buckets[index] ?? 0}\`);
     });
-    lines.push(`tomato_http_request_duration_seconds_sum${key} ${value.sum}`);
-    lines.push(`tomato_http_request_duration_seconds_count${key} ${value.count}`);
+    lines.push(\`tomato_http_request_duration_seconds_sum\${key} \${value.sum}\`);
+    lines.push(\`tomato_http_request_duration_seconds_count\${key} \${value.count}\`);
   }
 
-  lines.push('# TYPE tomato_sse_connections gauge', `tomato_sse_connections ${gauges.get('tomato_sse_connections') ?? 0}`);
-  for (const [name, value] of counters) lines.push(`# TYPE ${name} counter`, `${name} ${value}`);
+  lines.push('# TYPE tomato_sse_connections gauge', \`tomato_sse_connections \${gauges.get('tomato_sse_connections') ?? 0}\`);
+  for (const [name, value] of counters) lines.push(\`# TYPE \${name} counter\`, \`\${name} \${value}\`);
 
   const { dispatchQueue, offerExpiryQueue } = await import('../modules/dispatch/queue.js');
   const { locationPersistenceQueue } = await import('../modules/riders/location-queue.js');
@@ -81,8 +81,8 @@ export async function renderMetrics() {
   for (const [name, queue] of queues) {
     const counts = await queue.getJobCounts('waiting', 'active', 'delayed', 'failed');
     for (const state of ['waiting', 'active', 'delayed', 'failed'] as const) {
-      lines.push(`tomato_queue_jobs${labels({ queue: name, state })} ${counts[state] ?? 0}`);
+      lines.push(\`tomato_queue_jobs\${labels({ queue: name, state })} \${counts[state] ?? 0}\`);
     }
   }
-  return `${lines.join('\n')}\n`;
+  return \`\${lines.join('\n')}\n\`;
 }
