@@ -30,8 +30,9 @@ export async function buildApp(): Promise<FastifyInstance> {
   // Capture exact JSON bytes so HMAC signatures are checked against the provider's raw body.
   app.removeContentTypeParser('application/json');
   app.addContentTypeParser('application/json', { parseAs: 'string' }, (request, body, done) => {
-    request.rawBody = body;
-    try { done(null, JSON.parse(body)); }
+    const rawBody = typeof body === 'string' ? body : body.toString('utf8');
+    request.rawBody = rawBody;
+    try { done(null, JSON.parse(rawBody)); }
     catch (error) { done(error as Error); }
   });
 
@@ -71,11 +72,11 @@ export async function buildApp(): Promise<FastifyInstance> {
       return reply.code(409).send({ error: { code: 'CONFLICT', message: 'A resource with the same unique key already exists', requestId: request.id } });
     }
     if ((error as { validation?: unknown }).validation) {
-      return reply.code(400).send({ error: { code: 'VALIDATION_ERROR', message: error.message, details: null, requestId: request.id } });
+      return reply.code(400).send({ error: { code: 'VALIDATION_ERROR', message: error instanceof Error ? error.message : 'Validation failed', details: null, requestId: request.id } });
     }
     const statusCode = (error as { statusCode?: number }).statusCode;
     if (statusCode && statusCode >= 400 && statusCode < 500) {
-      return reply.code(statusCode).send({ error: { code: 'REQUEST_ERROR', message: error.message, details: null, requestId: request.id } });
+      return reply.code(statusCode).send({ error: { code: 'REQUEST_ERROR', message: error instanceof Error ? error.message : 'Request failed', details: null, requestId: request.id } });
     }
     request.log.error({ err: error }, 'Unhandled request error');
     return reply.code(500).send({ error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred', requestId: request.id } });
