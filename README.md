@@ -310,3 +310,47 @@ The k6 thresholds (location API p95 below 250 ms, p99 below 500 ms, and request 
 ### Initial deployment guidance
 
 The included Render `starter` plans are for evaluation and early testing, not a guaranteed production sizing. A production baseline should begin with multiple API replicas, at least two worker replicas, managed Redis with persistence and adequate memory, and managed PostgreSQL with connection pooling (PgBouncer or equivalent). Set per-process `DB_POOL_MAX` so the sum of all replicas stays below the database connection budget. Tune instance sizes from load-test measurements, not from daily order count alone.
+
+
+## Architecture document
+
+See [ARCHITECTURE.md](./ARCHITECTURE.md) for the system diagram, data model, dispatch sequence, concurrency guarantees, location flow, and design trade-offs.
+
+## Evaluation access and test actors
+
+There are no hard-coded shared test accounts. When the evaluator needs test identities, call POST /api/eval/actors while EVAL_ENABLED=true. The response contains isolated customer, restaurant, and rider UUIDs plus signed JWTs. Use each returned token as Authorization: Bearer <token> for that actor. Do not commit generated tokens or live credentials.
+
+Example actor setup:
+
+~~~bash
+curl -X POST "$API_BASE_URL/api/eval/actors" \
+  -H 'Content-Type: application/json' \
+  -d '{"riders":10,"restaurants":1,"customers":10,"near":{"lat":28.6139,"lng":77.209},"rider_capacity":2}'
+~~~
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| Order lifecycle, idempotent create, role-based access | Implemented |
+| Payment webhook HMAC and event idempotency | Implemented |
+| Async BullMQ dispatch and offer expiry | Implemented |
+| Nearest eligible rider selection and capacity reservation | Implemented |
+| Five-second rider location ingestion | Implemented |
+| Redis GEO, coalesced PostgreSQL snapshots and offline sweeper | Implemented |
+| Authenticated SSE tracking and ETA updates | Implemented |
+| Tool-first order support | Implemented |
+| Frontend | Not included; API-only submission |
+| Production load/soak benchmark for 50,000 orders/day | Not yet measured; see load-test guidance |
+
+## Automated test log
+
+The GitHub Actions run for commit 96fe2c7 completed successfully on 25 December 2026. It installed dependencies, passed the TypeScript production build, applied the PostgreSQL migration, and ran the test suite with PostgreSQL and Redis services available: **7 passed, 0 failed, 0 skipped**. The suite includes the parallel dispatch/capacity race test, geospatial/ETA tests, payment-signature tests, and order-state-machine tests.
+
+[View the passing GitHub Actions run](https://github.com/yash5749/tomato-backend/actions/runs/51631310464).
+
+## AI usage log
+
+- **ChatGPT:** Used for architecture critique, scalability review, code-level refactoring suggestions, TypeScript/CI debugging, and documentation review.
+- AI-generated suggestions were incorporated only after reviewing the relevant source and validating them with the TypeScript build and automated tests.
+- The project owner remains responsible for understanding and explaining the implementation, its concurrency guarantees, and its operational trade-offs during the walkthrough.
