@@ -3,6 +3,7 @@ services:
     name: tomato-backend-api
     runtime: docker
     plan: starter
+    region: singapore
     healthCheckPath: /ready
     dockerCommand: sh -c "npm run migrate && npm run start:api"
     envVars:
@@ -30,6 +31,7 @@ services:
     name: tomato-backend-worker
     runtime: docker
     plan: starter
+    region: singapore
     dockerCommand: npm run start:worker
     envVars:
       - key: NODE_ENV
@@ -58,11 +60,13 @@ services:
   - type: redis
     name: tomato-live-redis
     plan: starter
+    region: singapore
     maxmemoryPolicy: noeviction
     ipAllowList: []
 
 databases:
   - name: tomato-live-postgres
     plan: starter
+    region: singapore
     databaseName: tomato_live
     user: tomato_live
