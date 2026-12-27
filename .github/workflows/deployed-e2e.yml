@@ -1,0 +1,36 @@
+name: Deployed End-to-End Test
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - scripts/smoke-test-deployed.mjs
+      - .github/workflows/deployed-e2e.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployed-e2e:
+    name: Test live Render deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Allow Render auto-deploy to settle
+        run: sleep 60
+
+      - name: Run deployed end-to-end smoke test
+        env:
+          API_BASE_URL: https://tomato-backend-api-j5i8.onrender.com
+          PAYMENT_WEBHOOK_SECRET: whsec_aiopen_r2_test
+        run: node scripts/smoke-test-deployed.mjs
