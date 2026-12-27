@@ -251,11 +251,21 @@ npm run simulate
 
 Set `API_BASE_URL`, `SIM_RIDERS`, `SIM_ORDERS`, `SIM_DURATION_SECONDS`, `SIM_LAT`, or `SIM_LNG` to change the scenario.
 
-## Deployment
+## Deployment (free evaluation setup)
 
-`Dockerfile` builds the same TypeScript source for both runtime roles. `render.yaml` describes a separate Render web service and background worker with managed PostgreSQL and Redis. The API runs migrations and exposes `/ready` for platform health checks; the worker waits for the schema and starts BullMQ consumers. Set `JWT_SECRET` to a fresh secret and turn `EVAL_ENABLED` off after the evaluator has finished.
+The Render Blueprint is intentionally configured for **Free** compute only. It creates one Render web service in Singapore. Render Free does not support a separate free background-worker service, so `scripts/start-all.mjs` supervises the API and BullMQ worker as two child processes inside the same web instance. The API applies the PostgreSQL schema before starting both processes.
 
-Scale API replicas, worker replicas, PostgreSQL connection pools, and Redis capacity independently. Add a metrics backend and operational dashboards for queue wait time, offer expiry rate, rider ping age, dispatch radius exhaustion, and order status age before production rollout.
+The two data stores are external free-tier dependencies:
+
+1. Create a PostgreSQL project on [Neon](https://neon.com/). Use the pooled connection string (the hostname usually contains `-pooler`) and require TLS. Keep the database in Singapore when that region is available.
+2. Create a Redis database on [Upstash](https://upstash.com/). Copy its TLS Redis URL (`rediss://...`), not the REST URL or REST token. Keep it in Singapore when available.
+3. Create the Render Blueprint from this repository's `render.yaml`. The only Render compute resource is `tomato-backend-api` on the `free` plan.
+4. After the Blueprint is approved, open the service's Environment page and set `DATABASE_URL` and `REDIS_URL` to the two provider URLs. Render generates `JWT_SECRET`. The evaluation webhook secret and `EVAL_ENABLED=true` are present for the assessment; replace/disable evaluation-only settings after the evaluator no longer needs them.
+5. Wait for the deploy to become Live, then verify `/ready` and `/docs`.
+
+**Free-tier trade-offs:** Render Free web services sleep after 15 minutes without inbound traffic and can take about one minute to wake. Render may restart them, and the combined API/worker share one small instance, so this is an evaluation deployment, not production hosting. Neon Free currently includes 1 GB storage and 100 compute-hours per project per month. Upstash Redis Free currently includes 250 MB storage and 500,000 commands per month; BullMQ polls Redis even when idle, so monitor command usage and do not run a sustained load test against the free database. Provider limits can change.
+
+Do not commit `DATABASE_URL`, `REDIS_URL`, or any generated secret to GitHub. Keep the local Docker Compose deployment unchanged: it still runs the API and worker in separate containers.
 
 ## Known scope boundaries
 
@@ -267,7 +277,7 @@ Scale API replicas, worker replicas, PostgreSQL connection pools, and Redis capa
 
 ## Scaling architecture and capacity assumptions
 
-This is a modular monolith deployed as separate API and worker process roles. It is not split into microservices. Both roles use the same source image and PostgreSQL/Redis dependencies. The Render blueprint declares one web service and one background worker; increase their instance counts independently after measuring workload.
+This is a modular monolith with separate API and worker process roles, not microservices. Both roles use the same source image and PostgreSQL/Redis dependencies. On the free Render evaluation deployment, a supervisor runs both roles in one Free web service; on a paid deployment they can be split and scaled independently.
 
 ### Process responsibilities
 
@@ -309,7 +319,7 @@ The k6 thresholds (location API p95 below 250 ms, p99 below 500 ms, and request 
 
 ### Initial deployment guidance
 
-The included Render `starter` plans are for evaluation and early testing, not a guaranteed production sizing. A production baseline should begin with multiple API replicas, at least two worker replicas, managed Redis with persistence and adequate memory, and managed PostgreSQL with connection pooling (PgBouncer or equivalent). Set per-process `DB_POOL_MAX` so the sum of all replicas stays below the database connection budget. Tune instance sizes from load-test measurements, not from daily order count alone.
+The free Render/Neon/Upstash configuration is only for the assessment and low-volume evaluation. A production baseline should use separately scalable API and worker services, managed Redis with persistence and adequate memory, and managed PostgreSQL with connection pooling. Set per-process `DB_POOL_MAX` so the sum of all processes stays below the database connection budget. Tune instance sizes from load-test measurements, not from daily order count alone.
 
 
 ## Architecture document
