@@ -20,4 +20,14 @@ services:
       - key: DATABASE_URL
         sync: false
       - key: REDIS_URL
-        sync: false
+        fromService:
+          type: redis
+          name: tomato-live-redis
+          property: connectionString
+
+  - type: redis
+    name: tomato-live-redis
+    plan: free
+    region: singapore
+    maxmemoryPolicy: noeviction
+    ipAllowList: []
