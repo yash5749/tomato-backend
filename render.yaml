@@ -5,7 +5,6 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /ready
-    dockerCommand: sh -c "npm run migrate && npm run start:all"
     envVars:
       - key: NODE_ENV
         value: production
