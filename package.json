@@ -18,7 +18,8 @@
     "test:integration": "npm run migrate && RUN_INTEGRATION_TESTS=1 npm test",
     "simulate": "tsx scripts/simulate.ts",
     "sign-payment": "tsx scripts/sign-payment.ts",
-    "load:locations": "k6 run scripts/load-test-locations.js"
+    "load:locations": "k6 run scripts/load-test-locations.js",
+    "start:all": "node scripts/start-all.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.0.1",
