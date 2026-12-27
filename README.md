@@ -255,17 +255,16 @@ Set `API_BASE_URL`, `SIM_RIDERS`, `SIM_ORDERS`, `SIM_DURATION_SECONDS`, `SIM_LAT
 
 The Render Blueprint is intentionally configured for **Free** compute only. It creates one Render web service in Singapore. Render Free does not support a separate free background-worker service, so `scripts/start-all.mjs` supervises the API and BullMQ worker as two child processes inside the same web instance. The API applies the PostgreSQL schema before starting both processes.
 
-The two data stores are external free-tier dependencies:
+PostgreSQL is the only external free-tier dependency:
 
 1. Create a PostgreSQL project on [Neon](https://neon.com/). Use the pooled connection string (the hostname usually contains `-pooler`) and require TLS. Keep the database in Singapore when that region is available.
-2. Create a Redis database on [Upstash](https://upstash.com/). Copy its TLS Redis URL (`rediss://...`), not the REST URL or REST token. Keep it in Singapore when available.
-3. Create the Render Blueprint from this repository's `render.yaml`. The only Render compute resource is `tomato-backend-api` on the `free` plan.
-4. After the Blueprint is approved, open the service's Environment page and set `DATABASE_URL` and `REDIS_URL` to the two provider URLs. Render generates `JWT_SECRET`. The evaluation webhook secret and `EVAL_ENABLED=true` are present for the assessment; replace/disable evaluation-only settings after the evaluator no longer needs them.
-5. Wait for the deploy to become Live, then verify `/ready` and `/docs`.
+2. Create the Render Blueprint from this repository's `render.yaml`. It creates a Free web service (`tomato-backend-api`) and a Free Key Value instance (`tomato-live-redis`), both in Singapore.
+3. After approving the Blueprint, open the web service's Environment page and set `DATABASE_URL` to the Neon pooled connection string. Render wires `REDIS_URL` to its Free Key Value instance and generates `JWT_SECRET`. The evaluation webhook secret and `EVAL_ENABLED=true` are present for the assessment; replace/disable evaluation-only settings after the evaluator no longer needs them.
+4. Wait for the deploy to become Live, then verify `/ready` and `/docs`.
 
-**Free-tier trade-offs:** Render Free web services sleep after 15 minutes without inbound traffic and can take about one minute to wake. Render may restart them, and the combined API/worker share one small instance, so this is an evaluation deployment, not production hosting. Neon Free currently includes 1 GB storage and 100 compute-hours per project per month. Upstash Redis Free currently includes 250 MB storage and 500,000 commands per month; BullMQ polls Redis even when idle, so monitor command usage and do not run a sustained load test against the free database. Provider limits can change.
+**Free-tier trade-offs:** Render Free web services sleep after 15 minutes without inbound traffic and can take about one minute to wake. Render may restart them, and the combined API/worker share one small instance, so this is an evaluation deployment, not production hosting. Render Free Key Value is in-memory and loses its state on restart. That is acceptable only as a volatile queue/read model here: PostgreSQL remains authoritative, and worker startup recovery rebuilds rider GEO state and re-enqueues recoverable dispatch work. Neon Free currently includes 1 GB storage and 100 compute-hours per project per month. Provider limits can change.
 
-Do not commit `DATABASE_URL`, `REDIS_URL`, or any generated secret to GitHub. Keep the local Docker Compose deployment unchanged: it still runs the API and worker in separate containers.
+Do not commit `DATABASE_URL` or any generated secret to GitHub. Keep the local Docker Compose deployment unchanged: it still runs the API and worker in separate containers.
 
 ## Known scope boundaries
 
