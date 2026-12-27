@@ -122,23 +122,26 @@ A READY transition enqueues a dispatch job. The queue is at-least-once: retries 
 
 ~~~mermaid
 sequenceDiagram
-    participant API
+    participant API as API
     participant Q as BullMQ
     participant W as Dispatch worker
     participant R as Redis GEO
     participant PG as PostgreSQL
-    API->>PG: Commit order status READY
-    API->>Q: Enqueue dispatch(orderId)
-    Q->>W: Deliver job
-    W->>R: GEOSEARCH nearest live riders
-    W->>PG: Filter online/fresh candidates
-    W->>PG: Begin transaction + advisory lock(orderId)
-    W->>PG: Lock order row; verify READY/unassigned/no pending offer
-    W->>PG: Lock candidate rider row; recount active orders + live offers
-    W->>PG: Insert pending offer and audit event
-    W->>PG: Commit
-    W->>Q: Schedule offer expiry
-    W-->>API: Publish offer-created event
+
+    API->>PG: Commit order status as READY
+    API->>Q: Enqueue dispatch job
+    Q->>W: Deliver dispatch job
+    W->>R: Search for nearest riders
+    W->>PG: Find online riders with fresh locations
+    W->>PG: Begin transaction and acquire order advisory lock
+    W->>PG: Lock order row and verify it is READY and unassigned
+    W->>PG: Check that no unexpired offer exists
+    W->>PG: Lock candidate rider row
+    W->>PG: Count assigned orders and pending offers
+    W->>PG: Insert pending offer and order event
+    W->>PG: Commit transaction
+    W->>Q: Schedule offer expiry job
+    W-->>API: Publish offer created event
 ~~~
 
 Correctness boundaries:
