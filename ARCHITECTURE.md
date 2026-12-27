@@ -50,7 +50,7 @@ erDiagram
         float longitude
     }
     RIDERS {
-        uuid id PK_FK
+        uuid id PK, FK
         int capacity
         boolean is_online
         float latitude
