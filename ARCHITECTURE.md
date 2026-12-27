@@ -27,7 +27,7 @@ flowchart LR
 | Redis | Live rider GEO index, latest location snapshots, BullMQ transport, presence leases, Pub/Sub fan-out, distributed maintenance lease |
 | SSE gateway | Authenticated order stream, initial snapshot, order events and rider location/ETA updates |
 
-The same container image is used for API and worker processes. Render deploys them as separate services with separate start commands.
+The same container image is used for API and worker processes. Local Docker Compose and paid deployments can use separate services. The free Render evaluation deployment runs both as child processes supervised by scripts/start-all.mjs inside one Free web service, because Render does not offer a Free background-worker service.
 
 ## 2. Main data model
 
